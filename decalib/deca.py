@@ -47,7 +47,7 @@ class DECA(nn.Module):
         self.uv_size = self.cfg.model.uv_size
 
         self._create_model(self.cfg.model)
-        self._setup_renderer(self.cfg.model)
+        pass
 
     def _setup_renderer(self, model_cfg):
         set_rasterizer(self.cfg.rasterizer_type)
@@ -86,7 +86,7 @@ class DECA(nn.Module):
         model_path = self.cfg.pretrained_modelpath
         if os.path.exists(model_path):
             print(f'trained model found. load {model_path}')
-            checkpoint = torch.load(model_path)
+            checkpoint = torch.load(model_path, map_location='cpu', weights_only=False)
             self.checkpoint = checkpoint
             util.copy_state_dict(self.E_flame.state_dict(), checkpoint['E_flame'])
             util.copy_state_dict(self.E_detail.state_dict(), checkpoint['E_detail'])
@@ -137,7 +137,7 @@ class DECA(nn.Module):
 
     # @torch.no_grad()
     def encode(self, images, use_detail=True):
-        if use_detail:
+        if False:
             # use_detail is for training detail model, need to set coarse model as eval mode
             with torch.no_grad():
                 parameters = self.E_flame(images)
@@ -145,7 +145,7 @@ class DECA(nn.Module):
             parameters = self.E_flame(images)
         codedict = self.decompose_code(parameters, self.param_dict)
         codedict['images'] = images
-        if use_detail:
+        if False:
             detailcode = self.E_detail(images)
             codedict['detail'] = detailcode
         if self.cfg.model.jaw_type == 'euler':
@@ -208,11 +208,11 @@ class DECA(nn.Module):
         if self.cfg.model.use_tex:
             opdict['albedo'] = albedo
             
-        if use_detail:
+        if False:
             uv_z = self.D_detail(torch.cat([codedict['pose'][:,3:], codedict['exp'], codedict['detail']], dim=1))
             if iddict is not None:
                 uv_z = self.D_detail(torch.cat([iddict['pose'][:,3:], iddict['exp'], codedict['detail']], dim=1))
-            uv_detail_normals = self.displacement2normal(uv_z, verts, ops['normals'])
+            uv_detail_normals = uv_z
             uv_shading = self.render.add_SHlight(uv_detail_normals, codedict['light'])
             uv_texture = albedo*uv_shading
 
@@ -221,12 +221,12 @@ class DECA(nn.Module):
             opdict['uv_detail_normals'] = uv_detail_normals
             opdict['displacement_map'] = uv_z+self.fixed_uv_dis[None,None,:,:]
         
-        if vis_lmk:
+        if False:
             landmarks3d_vis = self.visofp(ops['transformed_normals'])#/self.image_size
             landmarks3d = torch.cat([landmarks3d, landmarks3d_vis], dim=2)
             opdict['landmarks3d'] = landmarks3d
 
-        if return_vis:
+        if False:
             ## render shape
             shape_images, _, grid, alpha_images = self.render.render_shape(verts, trans_verts, h=h, w=w, images=background, return_grid=True)
             detail_normal_images = F.grid_sample(uv_detail_normals, grid, align_corners=False)*alpha_images
